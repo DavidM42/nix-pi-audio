@@ -65,8 +65,8 @@
   autoUpgradeMode = "path";
 
   # When the nightly update is on, autoUpgradeReboot false: the
-  # new generation is activated without reboot (a Discord message says when a
-  # reboot is needed, if DISCORD_WEBHOOK is set). true: the Pi reboots by
+  # new generation is activated without reboot (a Discord/Slack message says when a
+  # reboot is needed, if DISCORD_WEBHOOK or SLACK_WEBHOOK is set). true: the Pi reboots by
   # itself between 04:00 and 05:30 when the kernel or firmware changed.
   autoUpgradeReboot = false;
 }

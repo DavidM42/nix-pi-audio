@@ -114,6 +114,7 @@ TAILSCALE_AUTHKEY=tskey-auth-...
 SHELLY_HOST=192.168.1.50
 ONKYO_HOST=                 # Leave empty for UDP auto-discovery, IP for fixed, or "false" to disable
 DISCORD_WEBHOOK=https://discord.com/api/webhooks/...
+SLACK_WEBHOOK=https://hooks.slack.com/services/...
 ```
 
 > [!TIP]
@@ -183,7 +184,7 @@ pi-update --flake
 pi-update --flake main
 ```
 
-The nightly update (04:30, `settings.autoUpgrade`) does the same as `pi-update` (`settings.autoUpgradeMode = "path"`; `"flake"` brings back `nixos-rebuild --flake`). If the published system is not in the cache, nothing changes and a Discord message says so (if `DISCORD_WEBHOOK` is set). If the kernel or firmware changed, `pi-update` and the Discord message say that a reboot is needed; the Pi does not reboot by itself (`autoUpgradeReboot = false`).
+The nightly update (04:30, `settings.autoUpgrade`) does the same as `pi-update` (`settings.autoUpgradeMode = "path"`; `"flake"` brings back `nixos-rebuild --flake`). If the published system is not in the cache, nothing changes and a Discord/Slack message says so (if `DISCORD_WEBHOOK` or `SLACK_WEBHOOK` is set). If the kernel or firmware changed, `pi-update` and the Discord/Slack message say that a reboot is needed; the Pi does not reboot by itself (`autoUpgradeReboot = false`).
 
 ### Automatic updates: one-time setup
 
@@ -226,7 +227,7 @@ systemctl restart pipewire
 │   ├── arbiter.nix          # Audio source arbiter & Shelly plug integration
 │   ├── arbiter.py           # Arbiter logic (D-Bus, WebSocket & HTTP)
 │   ├── sd-config.nix        # Parses soloist.env from FAT boot partition
-│   ├── autoupgrade.nix      # Automated nightly updates & Discord webhooks
+│   ├── autoupgrade.nix      # Automated nightly updates & Discord/Slack webhooks
 │   └── devices/             # Host-specific settings (Léo, Sarah...)
 ├── deploy/                  # On the prod branch only, written by CI: <device>.path
 └── .github/workflows/       # CI/CD pipelines (kernel builder, caching, image artifact)

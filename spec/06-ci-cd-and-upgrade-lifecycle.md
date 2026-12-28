@@ -76,7 +76,7 @@ After a successful upgrade, a verification script checks:
 - `/run/booted-system/kernel-modules` vs `/run/current-system/kernel-modules`
 - `/run/booted-system/firmware` vs `/run/current-system/firmware`
 
-If any of these paths changed, a Discord alert is dispatched (if `DISCORD_WEBHOOK` is configured):  
+If any of these paths changed, an alert is sent to Discord and/or Slack (if `DISCORD_WEBHOOK` / `SLACK_WEBHOOK` are configured):  
 `"Update applied, but the kernel or firmware changed: reboot the Pi to use it."`
 
 ### 4.3 Operator CLI Command (`pi-update`)
@@ -93,9 +93,9 @@ The utility streams progress, switches generation, and alerts the operator if `s
 
 ### 4.4 Path Mode (`pi-upgrade-path`)
 The Pi never evaluates the flake; peak memory is a few tens of MB.
-1. Download `https://raw.githubusercontent.com/DavidM42/nix-pi-audio/prod/deploy/<hostName>.path` (no git clone). Network error: failure (Discord alert by the failure hook).
+1. Download `https://raw.githubusercontent.com/DavidM42/nix-pi-audio/prod/deploy/<hostName>.path` (no git clone). Network error: failure (Discord/Slack alert by the failure hook).
 2. Check its first line matches `^/nix/store/<32-char hash>-nixos-system-<hostName>-[A-Za-z0-9._+-]+$`. Otherwise: failure.
 3. If `/nix/var/nix/profiles/system` and `/run/current-system` already are that path: nothing to do.
-4. If the path is not valid locally, request `<hash>.narinfo` from the Cachix cache. HTTP 404: nothing changes, the service exits successfully, the event is logged and (nightly service only) reported on Discord once per path. Any other answer: failure.
+4. If the path is not valid locally, request `<hash>.narinfo` from the Cachix cache. HTTP 404: nothing changes, the service exits successfully, the event is logged and (nightly service only) reported on Discord/Slack once per path. Any other answer: failure.
 5. `nix-store --realise <path> --option max-jobs 0 --option builders ""`: substitution only; a path missing from the caches makes the update fail instead of building it.
 6. `nix-env -p /nix/var/nix/profiles/system --set <path>`, then `<path>/bin/switch-to-configuration switch` in a transient unit (`systemd-run --unit=nixos-rebuild-switch-to-configuration`, as `nixos-rebuild` does), so the switch survives the restart of the unit or SSH session that started it.

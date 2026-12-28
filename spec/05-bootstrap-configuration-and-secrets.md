@@ -41,7 +41,7 @@ During boot, `soloist-config.service` populates a RAM-backed `tmpfs` directory:
   - `soloist-api-key`: Spotify Soloist client key.
   - `tailscale-authkey`: Auth key for initial headless Tailscale node registration.
   - `shelly-host`: IP or hostname of the speaker power switch.
-  - `discord-webhook`: Webhook URL for update failure/reboot alerts.
+  - `discord-webhook`, `slack-webhook`: Webhook URLs for update failure/reboot alerts (each optional).
   - `onkyo-host`: IP address, host name, or `"false"`.
   - `onkyo-disabled`: Marker file created if `ONKYO_HOST=false` to inhibit `onkyo-bridge.service`.
 

@@ -11,7 +11,8 @@
 #  - pi-update: command to run over SSH, updates this Pi now.
 #  - nightly automatic update: settings.autoUpgrade.
 # Failures, a system missing from the cache and pending reboots are reported on
-# Discord if DISCORD_WEBHOOK is set in soloist.env (see sd-config.nix). See
+# Discord and/or Slack if DISCORD_WEBHOOK or SLACK_WEBHOOK is set in soloist.env
+# (see sd-config.nix). See
 # README.md and spec/06.
 {
   config,
@@ -25,33 +26,50 @@ let
   cacheUrl = "https://${settings.cache.name}.cachix.org";
   cacheSet = settings.cache.name != "" && settings.cache.publicKey != "";
   pathMode = settings.autoUpgradeMode == "path";
-  webhookFile = "/run/soloist-secrets/discord-webhook";
+  discordFile = "/run/soloist-secrets/discord-webhook";
+  slackFile = "/run/soloist-secrets/slack-webhook";
   notifiedFile = "/run/autoupgrade-reboot-notified";
 
-  # notify-discord <message>: posts to the webhook, if configured. The URL is
-  # a secret: it is read from the file, given to curl through a config file
-  # descriptor (not on the command line) and redacted from any error output.
+  # notify-webhooks <message>: posts to the Discord and Slack webhooks that are
+  # configured; one failing does not stop the other. The URLs are secrets: read
+  # from the files, given to curl through a config file descriptor (not on the
+  # command line) and redacted from any error output.
   notify = pkgs.writeShellApplication {
-    name = "notify-discord";
+    name = "notify-webhooks";
     runtimeInputs = with pkgs; [
       coreutils
       curl
       jq
     ];
     text = ''
-      [ -s ${webhookFile} ] || exit 0
-      url=$(cat ${webhookFile})
-      if [[ ! "$url" =~ ^https://discord\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$ ]]; then
-        echo "Discord webhook file invalid: no notification" >&2
-        exit 0
-      fi
       msg="[${settings.hostName}] $1"
-      payload=$(jq -cn --arg c "''${msg:0:1900}" '{content: $c, allowed_mentions: {parse: []}}')
-      if ! out=$(curl --silent --show-error --fail --max-time 20 \
-        -H 'Content-Type: application/json' --data-binary "$payload" \
-        --config <(printf 'url = "%s"\n' "$url") 2>&1); then
-        echo "Discord notification failed: ''${out//"$url"/<webhook>}" >&2
-      fi
+      msg=''${msg:0:1900}
+
+      # post <service> <webhook file> <URL regex> <jq filter: $c -> payload>
+      post() {
+        local url payload out
+        [ -s "$2" ] || return 0
+        url=$(cat "$2")
+        if [[ ! "$url" =~ $3 ]]; then
+          echo "$1 webhook file invalid: no notification" >&2
+          return 0
+        fi
+        payload=$(jq -cn --arg c "$msg" "$4")
+        if ! out=$(curl --silent --show-error --fail --max-time 20 \
+          -H 'Content-Type: application/json' --data-binary "$payload" \
+          --config <(printf 'url = "%s"\n' "$url") 2>&1); then
+          echo "$1 notification failed: ''${out//"$url"/<webhook>}" >&2
+        fi
+      }
+
+      # The jq filters are single-quoted on purpose ($c is a jq variable).
+      # shellcheck disable=SC2016
+      post Discord ${discordFile} '^https://discord\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$' \
+        '{content: $c, allowed_mentions: {parse: []}}'
+      # Slack: escaping & < > also prevents mentions such as <!channel>.
+      # shellcheck disable=SC2016
+      post Slack ${slackFile} '^https://hooks\.slack\.com/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9]+$' \
+        '{text: ($c | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;"))}'
     '';
   };
 
@@ -84,7 +102,7 @@ $tail"
   # from the binary caches only (max-jobs 0: never a local build) and switches
   # to it. Nothing to do if the system is already that path. Exit 0 without
   # changing anything if the cache does not have it (logged, and reported on
-  # Discord once per path). --service: nightly service (reboot policy below).
+  # Discord/Slack once per path). --service: nightly service (reboot policy below).
   pathUpgrade = pkgs.writeShellApplication {
     name = "pi-upgrade-path";
     runtimeInputs = [
@@ -266,7 +284,7 @@ in
   };
 
   systemd.services.nixos-upgrade-notify-failure = {
-    description = "Report a failed automatic update on Discord";
+    description = "Report a failed automatic update on Discord and Slack";
     serviceConfig = {
       Type = "oneshot";
       ExecStart = notifyFailure;

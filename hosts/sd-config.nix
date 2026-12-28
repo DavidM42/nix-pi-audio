@@ -44,6 +44,10 @@ let
       # Optional: Discord webhook (https://discord.com/api/webhooks/...) where the Pi
       # reports a failed automatic update, or a reboot to do. Leave empty for no notification.
       DISCORD_WEBHOOK=
+
+      # Optional: Slack incoming webhook (https://hooks.slack.com/services/...), same
+      # messages as Discord. Both can be set. Leave empty for no notification.
+      SLACK_WEBHOOK=
     ''
     + lib.optionalString (settings.onkyo.enable or false) ''
 
@@ -246,6 +250,14 @@ EOF
           printf '%s' "''${v[DISCORD_WEBHOOK]}" > ${secretsDir}/discord-webhook
         else
           echo "DISCORD_WEBHOOK must look like https://discord.com/api/webhooks/<id>/<token>: ignored" >&2
+        fi
+      fi
+      # Optional: Slack incoming webhook, same use. Also a secret, never printed.
+      if [ -n "''${v[SLACK_WEBHOOK]:-}" ]; then
+        if [[ "''${v[SLACK_WEBHOOK]}" =~ ^https://hooks\.slack\.com/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9]+$ ]]; then
+          printf '%s' "''${v[SLACK_WEBHOOK]}" > ${secretsDir}/slack-webhook
+        else
+          echo "SLACK_WEBHOOK must look like https://hooks.slack.com/services/T.../B.../...: ignored" >&2
         fi
       fi
       # Optional: Onkyo AV receiver host (onkyo.nix).
