@@ -49,6 +49,15 @@
     "monitor.bluez.properties" = {
       "bluez5.roles" = [ "a2dp_sink" ];
       "bluez5.enable-sbc-xq" = true;
+      # Codecs offered to phones: AAC, with SBC (mandatory) as the fallback.
+      # Phones prefer LDAC when it is offered, and its bit rate (430 kbit/s
+      # measured) made the sound choppy on a Pi 3, whose Wi-Fi and Bluetooth
+      # share one antenna.
+      "bluez5.codecs" = [
+        "aac"
+        "sbc"
+        "sbc_xq"
+      ];
       "bluez5.auto-connect" = [ "a2dp_sink" ];
     };
   };

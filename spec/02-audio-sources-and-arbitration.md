@@ -27,7 +27,7 @@ The system runs three independent audio receiver daemons:
 
 ### 1.3 Bluetooth Audio (BlueZ A2DP) — [`hosts/bluetooth.nix`](../hosts/bluetooth.nix)
 - **Bluetooth Stack:** BlueZ 5 running in A2DP Sink mode.
-- **Audio Codecs:** High-bitrate SBC and SBC-XQ.
+- **Audio Codecs:** AAC, with SBC / SBC-XQ as fallback (`bluez5.codecs`). LDAC and aptX are not offered: phones prefer LDAC, whose bit rate made the sound choppy on a Pi 3 (shared Wi-Fi/Bluetooth antenna).
 - **Bluetooth Agent:** Automatic background `bt-agent` accepting pairing requests without PIN codes.
 - **Device Broadcast Name:** Advertised on Bluetooth as `<settings.deviceName> BT`.
 - **Playback Detection:** Monitors D-Bus (`org.bluez`) for connected `org.bluez.Device1` objects (each one a source) and, per device, an active `org.bluez.MediaTransport1` (`State == "active"`) meaning it is playing.

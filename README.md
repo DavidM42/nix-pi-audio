@@ -26,7 +26,7 @@
 - **🎧 Three Seamless Audio Sources:**
   - **Spotify Connect** powered by official [Spotify Soloist](https://developer.spotify.com/documentation/soloist) (auto-updating headless daemon).
   - **AirPlay 2** with CD-quality / PTP clock synchronization (`shairport-sync` + `nqptp`).
-  - **Bluetooth A2DP** receiver with high-quality SBC-XQ and auto-reconnect.
+  - **Bluetooth A2DP** receiver with AAC (SBC as fallback) and auto-reconnect.
 - **🔀 Smart Audio Arbiter:** The last source to play wins. The arbiter automatically pauses or disconnects the previous source to prevent audio collision. Every connected Bluetooth device is a source of its own: whenever a source wins, all other Bluetooth devices are cleanly disconnected (AVRCP pause, then disconnect), even idle ones, so only one phone stays connected.
 - **🎚️ Parametric Equalizer (DSP):** Integrated PipeWire filter-chain PEQ (including Moode Audio curve migrations) to tune sound to your room and speakers.
 - **⏸️ AirPlay pause = idle:** AirPlay counts as playing only while audio actually plays (shairport-sync active state), so pausing on the phone releases the speakers like a Spotify pause: the Shelly plug switches off 20 s after the pause, and stays on through shorter pauses.
