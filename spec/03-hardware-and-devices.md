@@ -76,3 +76,9 @@ Device profiles reside in `hosts/devices/<name>.nix`:
 - **Display Name:** `Télévision`
 - **Audio Output:** `hifiberry-digi` (S/PDIF optical/coaxial to Onkyo AV receiver).
 - **Receiver Integration:** Onkyo eISCP bridge enabled (`onkyo.enable = true`).
+
+### 4.4 Wohnzimmer — [`hosts/devices/wohnzimmer.nix`](../hosts/devices/wohnzimmer.nix)
+- **Hostname:** `wohnzimmer`
+- **Display Name:** `Wohnzimmer`
+- **Audio Output:** `jack`
+- **DSP Equalizer:** Disabled (flat output).

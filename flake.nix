@@ -6,8 +6,8 @@
     nixos-hardware.url = "github:NixOS/nixos-hardware";
     nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
 
-    # Raspberry Pi kernel of hosts/: its own pins, bumped only by the
-    # "kernel" workflow (not by Renovate), so that changing the rest
+    # Raspberry Pi kernel of hosts/: its own pins, bumped by the
+    # "kernel" workflow, so that changing the rest
     # of the configuration or updating nixpkgs never rebuilds the kernel.
     nixpkgs-kernel.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixos-hardware-kernel.url = "github:NixOS/nixos-hardware";
@@ -23,7 +23,7 @@
   }: let
     # One NixOS configuration per Soloist Pi: defaults in settings.nix,
     # overridden by hosts/devices/<name>.nix.
-    soloistDevices = ["chambre-de-leo" "chambre-de-sarah" "television"];
+    soloistDevices = ["chambre-de-leo" "chambre-de-sarah" "television" "wohnzimmer"];
     soloistPi = device:
       nixpkgs.lib.nixosSystem {
         specialArgs = {

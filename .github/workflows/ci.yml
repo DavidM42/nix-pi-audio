@@ -1,11 +1,11 @@
 name: ci
 
 # CI of the development branch (main). On every push to main:
-#   1. evaluates both hosts;
+#   1. evaluates the hosts listed in HOSTS below;
 #   2. if the Raspberry Pi kernel derivation differs from the one of the "prod"
 #      branch (or is not in the Cachix cache yet), builds the kernel and
 #      pushes it to the Cachix cache; otherwise skips this step;
-#   3. builds (or fetches) the system of both hosts and checks the flake;
+#   3. builds (or fetches) the system of these hosts and checks the flake;
 #   4. checks that the system of each host is in the cache and records its
 #      store path;
 #   5. only if all of this passed, moves "prod" (never forced) to a commit
@@ -30,8 +30,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  CACHE_NAME: kernelb00t
-  CACHE_URL: https://kernelb00t.cachix.org
+  # Devices to build and publish on prod, separated by spaces.
+  HOSTS: wohnzimmer
 
 jobs:
   build:
@@ -45,7 +45,7 @@ jobs:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: |
           if [ -z "$CACHIX_AUTH_TOKEN" ]; then
-            echo "::error title=CACHIX_AUTH_TOKEN missing::Add the repository secret CACHIX_AUTH_TOKEN (Settings > Secrets and variables > Actions): a write token of the Cachix cache '$CACHE_NAME'. Without it the kernel cannot be pushed and the Pis would compile it themselves, so this workflow stops here."
+            echo "::error title=CACHIX_AUTH_TOKEN missing::Add the repository secret CACHIX_AUTH_TOKEN (Settings > Secrets and variables > Actions): a write token of the Cachix cache (cache.name in hosts/settings.nix). Without it the kernel cannot be pushed and the Pis would compile it themselves, so this workflow stops here."
             exit 1
           fi
 
@@ -71,18 +71,26 @@ jobs:
           extra_nix_config: |
             extra-platforms = aarch64-linux
 
+      # Single source of the cache name: hosts/settings.nix.
+      - name: Read the cache name
+        run: |
+          name=$(nix eval --raw --file hosts/settings.nix cache.name)
+          [ -n "$name" ] || { echo "::error::cache.name is empty in hosts/settings.nix"; exit 1; }
+          echo "CACHE_NAME=$name" >> "$GITHUB_ENV"
+          echo "CACHE_URL=https://$name.cachix.org" >> "$GITHUB_ENV"
+
       # skipPush: nothing is pushed automatically at the end of the job (it
       # would upload every path built or downloaded); pushes are explicit below.
       - name: Set up Cachix
         uses: cachix/cachix-action@v18
         with:
-          name: kernelb00t
+          name: ${{ env.CACHE_NAME }}
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: true
 
-      - name: Evaluate both hosts
+      - name: Evaluate the hosts
         run: |
-          for host in chambre-de-leo chambre-de-sarah; do
+          for host in $HOSTS; do
             drv=$(nix eval --raw ".#nixosConfigurations.$host.config.system.build.toplevel.drvPath")
             echo "$host: $drv"
           done
@@ -91,7 +99,6 @@ jobs:
         id: kernel
         run: |
           attr() { echo "$1#nixosConfigurations.$2.config.boot.kernelPackages.kernel"; }
-          hosts="chambre-de-leo chambre-de-sarah television"
           have_prod=false
           if git rev-parse --verify --quiet origin/prod >/dev/null; then
             have_prod=true
@@ -101,7 +108,7 @@ jobs:
           fi
           : > "$RUNNER_TEMP/kernel-drvs"
           changed=false
-          for host in $hosts; do
+          for host in $HOSTS; do
             new=$(nix eval --raw "$(attr . "$host").drvPath")
             echo "$host kernel (this commit): $new"
             echo "$new" >> "$RUNNER_TEMP/kernel-drvs"
@@ -119,7 +126,7 @@ jobs:
           done
           # Same derivation as prod but never pushed (first run, cache emptied):
           # the Pis would compile it, so push it anyway.
-          out=$(nix eval --raw "$(attr . chambre-de-leo).outPath")
+          out=$(nix eval --raw "$(attr . "${HOSTS%% *}").outPath")
           if [ "$changed" = false ] && ! nix path-info --store "$CACHE_URL" "$out" >/dev/null 2>&1; then
             echo "Kernel $out is not in the cache: building it."
             changed=true
@@ -136,7 +143,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          out=$(nix eval --raw ".#nixosConfigurations.chambre-de-leo.config.boot.kernelPackages.kernel.outPath")
+          out=$(nix eval --raw ".#nixosConfigurations.${HOSTS%% *}.config.boot.kernelPackages.kernel.outPath")
           tag="kernel-$(basename "$out" | cut -d- -f1)"
           if gh release download "$tag" --pattern kernel.nar.zst --dir "$RUNNER_TEMP" 2>/dev/null; then
             zstd -d -c "$RUNNER_TEMP/kernel.nar.zst" | sudo "$(command -v nix-store)" --import > /dev/null
@@ -166,10 +173,11 @@ jobs:
       - name: Build all systems
         run: |
           # Kernel from the cache (or just built); the rest from cache.nixos.org.
-          nix build -L --cores 0 --max-jobs auto --no-link --print-out-paths \
-            .#nixosConfigurations.chambre-de-leo.config.system.build.toplevel \
-            .#nixosConfigurations.chambre-de-sarah.config.system.build.toplevel \
-            .#nixosConfigurations.television.config.system.build.toplevel \
+          targets=()
+          for host in $HOSTS; do
+            targets+=(".#nixosConfigurations.$host.config.system.build.toplevel")
+          done
+          nix build -L --cores 0 --max-jobs auto --no-link --print-out-paths "${targets[@]}" \
             | tee "$RUNNER_TEMP/toplevels"
 
       # Paths that cache.nixos.org does not have (shairport-sync with AirPlay 2,
@@ -184,7 +192,7 @@ jobs:
         id: deploy
         run: |
           : > "$RUNNER_TEMP/deploy"
-          for host in chambre-de-leo chambre-de-sarah television; do
+          for host in $HOSTS; do
             path=$(nix eval --raw ".#nixosConfigurations.$host.config.system.build.toplevel.outPath")
             if ! grep -qxF "$path" "$RUNNER_TEMP/toplevels"; then
               echo "::error::$host: $path was not built by this run."

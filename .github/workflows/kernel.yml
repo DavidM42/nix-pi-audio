@@ -1,7 +1,8 @@
 name: kernel
 
-# Weekly bump of the pinned inputs of the Raspberry Pi kernel
-# (nixpkgs-kernel and nixos-hardware-kernel in flake.lock), committed to main.
+# Weekly bump of all the flake inputs (flake.lock), committed to main: the
+# system packages (nixpkgs, nixos-hardware) and the Raspberry Pi kernel
+# (nixpkgs-kernel, nixos-hardware-kernel). This fork does not rely on Renovate.
 # Nothing is compiled or published here: the "ci" workflow builds the new
 # kernel if it changed and pushes it to the Cachix cache, then moves prod.
 #
@@ -37,8 +38,8 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v32.1.0
 
-      - name: Bump the kernel inputs
-        run: nix flake update nixpkgs-kernel nixos-hardware-kernel
+      - name: Bump the flake inputs
+        run: nix flake update
 
       - name: Commit the new flake.lock
         id: commit
@@ -51,10 +52,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add flake.lock
-          git commit -m "chore: bump the kernel inputs"
+          git commit -m "chore: bump the flake inputs"
           git pull --rebase origin main
           git push origin HEAD:main || {
-            echo "::error::flake.lock could not be pushed (protected branch?). Push the nixpkgs-kernel and nixos-hardware-kernel bump by hand."
+            echo "::error::flake.lock could not be pushed (protected branch?). Push the flake.lock bump by hand."
             exit 1
           }
           echo "pushed=true" >> "$GITHUB_OUTPUT"

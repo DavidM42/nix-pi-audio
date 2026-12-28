@@ -21,8 +21,9 @@
   ...
 }:
 let
-  repo = "kernelb00t/nix-pi-audio";
-  cacheUrl = "https://kernelb00t.cachix.org";
+  repo = "DavidM42/nix-pi-audio";
+  cacheUrl = "https://${settings.cache.name}.cachix.org";
+  cacheSet = settings.cache.name != "" && settings.cache.publicKey != "";
   pathMode = settings.autoUpgradeMode == "path";
   webhookFile = "/run/soloist-secrets/discord-webhook";
   notifiedFile = "/run/autoupgrade-reboot-notified";
@@ -227,6 +228,10 @@ in
       ];
       message = "settings.autoUpgradeMode must be \"path\" or \"flake\".";
     }
+    {
+      assertion = settings.autoUpgrade -> cacheSet;
+      message = "settings.autoUpgrade needs settings.cache.name and settings.cache.publicKey (hosts/settings.nix).";
+    }
   ];
 
   environment.systemPackages = [ piUpdate ];
@@ -235,7 +240,7 @@ in
   # mode its script is replaced below.
   system.autoUpgrade = {
     enable = settings.autoUpgrade;
-    flake = "github:kernelb00t/nix-pi-audio/prod#${settings.hostName}";
+    flake = "github:${repo}/prod#${settings.hostName}";
     operation = "switch";
     dates = "04:30";
     randomizedDelaySec = "20min";
@@ -248,9 +253,9 @@ in
 
   # Kernel and AirPlay 2 build come from the Cachix cache (public, read-only
   # on the Pi): nothing is compiled on the Pi.
-  nix.settings = {
-    substituters = [ "https://kernelb00t.cachix.org" ];
-    trusted-public-keys = [ "kernelb00t.cachix.org-1:8IJNajMb8SDKZVtPIfDZrbm8XPAEmOmZANZ8E+Ps6V0=" ];
+  nix.settings = lib.mkIf cacheSet {
+    substituters = [ cacheUrl ];
+    trusted-public-keys = [ settings.cache.publicKey ];
   };
 
   systemd.services.nixos-upgrade = lib.mkIf settings.autoUpgrade {

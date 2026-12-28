@@ -21,9 +21,6 @@ on:
 permissions:
   contents: read
 
-env:
-  CACHE_URL: https://kernelb00t.cachix.org
-
 concurrency:
   group: image-${{ github.ref }}
   cancel-in-progress: true
@@ -32,7 +29,7 @@ jobs:
   build:
     strategy:
       matrix:
-        device: [chambre-de-leo, chambre-de-sarah, television]
+        device: [wohnzimmer]
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 120
     steps:
@@ -56,11 +53,19 @@ jobs:
           extra_nix_config: |
             extra-platforms = aarch64-linux
 
+      # Single source of the cache name: hosts/settings.nix.
+      - name: Read the cache name
+        run: |
+          name=$(nix eval --raw --file hosts/settings.nix cache.name)
+          [ -n "$name" ] || { echo "::error::cache.name is empty in hosts/settings.nix"; exit 1; }
+          echo "CACHE_NAME=$name" >> "$GITHUB_ENV"
+          echo "CACHE_URL=https://$name.cachix.org" >> "$GITHUB_ENV"
+
       # Read-only use of the cache (no token): kernel and AirPlay 2 build.
       - name: Set up Cachix
         uses: cachix/cachix-action@v18
         with:
-          name: kernelb00t
+          name: ${{ env.CACHE_NAME }}
           skipPush: true
 
       - name: Check that the kernel is in the cache

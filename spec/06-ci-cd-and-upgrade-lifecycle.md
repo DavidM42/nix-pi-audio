@@ -6,11 +6,11 @@ The repository isolates flake inputs into two distinct tiers:
 
 1. **Tier 1: Userspace System Inputs (`nixpkgs`, `nixos-hardware`)**
    - Supplies the entire userspace package set (PipeWire, BlueZ, Soloist, systemd, etc.).
-   - Updated continuously by **Renovate** via Pull Requests with automatic merge (`automerge: true`).
+   - Updated weekly by [`.github/workflows/kernel.yml`](../.github/workflows/kernel.yml), together with tier 2 (this fork does not rely on Renovate).
 2. **Tier 2: Linux Kernel Inputs (`nixpkgs-kernel`, `nixos-hardware-kernel`)**
    - Locks the exact Raspberry Pi kernel derivation.
    - Decoupled from userspace `nixpkgs` updates so software bumps do not force kernel rebuilds.
-   - Updated exclusively by [`.github/workflows/kernel.yml`](../.github/workflows/kernel.yml) weekly on Sundays at 03:00 UTC.
+   - Updated by [`.github/workflows/kernel.yml`](../.github/workflows/kernel.yml) weekly on Sundays at 03:00 UTC.
 
 ---
 
@@ -25,10 +25,10 @@ flowchart TD
         K_CHECK -->|"Yes"| K_BUILD["Cross-compile kernel (x86_64 -> aarch64, ~3min)"]
         K_CHECK -->|"No"| K_CACHE["Fetch kernel from Cachix cache"]
         
-        K_BUILD --> SYS_BUILD["Build toplevels (chambre-de-leo, chambre-de-sarah, television)"]
+        K_BUILD --> SYS_BUILD["Build toplevels (HOSTS in ci.yml)"]
         K_CACHE --> SYS_BUILD
         
-        SYS_BUILD --> CACHIX["Push paths to Cachix (kernelb00t.cachix.org)"]
+        SYS_BUILD --> CACHIX["Push paths to Cachix (settings.cache.name)"]
     end
     
     CI --> Build
@@ -42,7 +42,7 @@ flowchart TD
 
 ### 2.1 Deploy files on `prod`
 
-- After the toplevels are pushed, the `build` job checks that the toplevel of every host is in `kernelb00t.cachix.org` (`nix path-info --store`) and passes `<host> <store path>` to the `promote` job.
+- After the toplevels are pushed, the `build` job checks that the toplevel of every host in `HOSTS` is in the Cachix cache (`nix path-info --store`) and passes `<host> <store path>` to the `promote` job.
 - `promote` creates one commit and pushes it to `prod`:
   - tree: the tree of the main commit, plus `deploy/<host>.path` for each host (one line: `/nix/store/<hash>-nixos-system-<host>-<version>`);
   - parents: the main commit (first parent) and the previous `prod` commit, so `prod` always moves by fast-forward (never forced).
@@ -53,8 +53,7 @@ flowchart TD
 
 ## 3. Public Binary Cache (Cachix)
 
-- **Cache Name:** `kernelb00t` (`https://kernelb00t.cachix.org`)
-- **Public Key:** `kernelb00t.cachix.org-1:8IJNajMb8SDKZVtPIfDZrbm8XPAEmOmZANZ8E+Ps6V0=`
+- **Cache Name and Public Key:** `cache` in [`hosts/settings.nix`](../hosts/settings.nix), read by the Pis and by the workflows.
 - **Function:** Stores the cross-compiled kernel, AirPlay 2 packages, and complete system closures.
 - **Guarantee:** Edge devices download pre-built binaries and never compile code locally.
 
@@ -65,7 +64,7 @@ flowchart TD
 Raspberry Pis update autonomously without operator intervention:
 
 ### 4.1 Nightly Upgrade Service (`nixos-upgrade.service`)
-- **Mode:** `settings.autoUpgradeMode`, `"path"` by default (4.4). `"flake"`: `nixos-rebuild switch --flake github:kernelb00t/nix-pi-audio/prod#<hostName>` (evaluates the flake on the Pi: hundreds of MB of RAM, OOM on a 1 GB Pi without swap).
+- **Mode:** `settings.autoUpgradeMode`, `"path"` by default (4.4). `"flake"`: `nixos-rebuild switch --flake github:DavidM42/nix-pi-audio/prod#<hostName>` (evaluates the flake on the Pi: hundreds of MB of RAM, OOM on a 1 GB Pi without swap).
 - **Execution Schedule:** Daily at **04:30** (`randomizedDelaySec = 20min` to prevent network spikes).
 - **In-Place Activation:** `switch`.
 - **Reboot Policy:** `autoUpgradeReboot = false`. Userspace software updates activate seamlessly without rebooting the player. With `true`, when the kernel, initrd or modules changed and the time is between 04:00 and 05:30, the new generation is made the boot default and the Pi reboots one minute later.
@@ -94,9 +93,9 @@ The utility streams progress, switches generation, and alerts the operator if `s
 
 ### 4.4 Path Mode (`pi-upgrade-path`)
 The Pi never evaluates the flake; peak memory is a few tens of MB.
-1. Download `https://raw.githubusercontent.com/kernelb00t/nix-pi-audio/prod/deploy/<hostName>.path` (no git clone). Network error: failure (Discord alert by the failure hook).
+1. Download `https://raw.githubusercontent.com/DavidM42/nix-pi-audio/prod/deploy/<hostName>.path` (no git clone). Network error: failure (Discord alert by the failure hook).
 2. Check its first line matches `^/nix/store/<32-char hash>-nixos-system-<hostName>-[A-Za-z0-9._+-]+$`. Otherwise: failure.
 3. If `/nix/var/nix/profiles/system` and `/run/current-system` already are that path: nothing to do.
-4. If the path is not valid locally, request `<hash>.narinfo` from `kernelb00t.cachix.org`. HTTP 404: nothing changes, the service exits successfully, the event is logged and (nightly service only) reported on Discord once per path. Any other answer: failure.
+4. If the path is not valid locally, request `<hash>.narinfo` from the Cachix cache. HTTP 404: nothing changes, the service exits successfully, the event is logged and (nightly service only) reported on Discord once per path. Any other answer: failure.
 5. `nix-store --realise <path> --option max-jobs 0 --option builders ""`: substitution only; a path missing from the caches makes the update fail instead of building it.
 6. `nix-env -p /nix/var/nix/profiles/system --set <path>`, then `<path>/bin/switch-to-configuration switch` in a transient unit (`systemd-run --unit=nixos-rebuild-switch-to-configuration`, as `nixos-rebuild` does), so the switch survives the restart of the unit or SSH session that started it.

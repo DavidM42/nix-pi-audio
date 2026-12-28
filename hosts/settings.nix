@@ -46,6 +46,14 @@
   # false: build it natively on aarch64 (the Pi itself, an aarch64 builder).
   crossCompileKernel = true;
 
+  # Our Cachix binary cache (https://app.cachix.org): the ci workflow pushes the
+  # systems there and the Pis download them. The workflows read the name from
+  # here. publicKey: "<name>.cachix.org-1:...", shown on the page of the cache.
+  cache = {
+    name = "nix-audio-wohnzimmer";
+    publicKey = "nix-audio-wohnzimmer.cachix.org-1:pUY1iE2bXrDvvqc1V/cMZR2SYns3/C/PogBA4zv+cA0=";
+  };
+
   # Automatic nightly update from the prod branch (autoupgrade.nix).
   # Can also be triggered on-demand via systemctl start nixos-upgrade.service.
   autoUpgrade = true;

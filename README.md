@@ -1,6 +1,6 @@
 # 🎵 nix-pi-audio
 
-> **Moved (2026-12-09):** this repository is archived. The configuration now lives in the private repository `kernelb00t/nix-titicloud` (`hosts/pi-audio/`), and the Pis update from there.
+> **Fork:** based on `kernelb00t/nix-pi-audio`, which is archived. This fork builds and updates its own device (**Wohnzimmer**) with its own Cachix cache, see [Automatic updates: one-time setup](#automatic-updates-one-time-setup).
 
 <p align="center">
   <strong>Turn your Raspberry Pi 4 into a rock-solid, multi-source audiophile streamer with NixOS.</strong>
@@ -136,6 +136,7 @@ Configurations are modular and split per device under `hosts/devices/`:
 | **Chambre de Léo** | HiFiBerry Amp2 (HAT) | 10-Band Parametric EQ ("Lo Boost"), left/right swap, Shelly control | [`hosts/devices/chambre-de-leo.nix`](hosts/devices/chambre-de-leo.nix) |
 | **Chambre de Sarah** | 3.5 mm Onboard Analog Jack | Standard stereo output | [`hosts/devices/chambre-de-sarah.nix`](hosts/devices/chambre-de-sarah.nix) |
 | **Télévision** | HiFiBerry Digi (S/PDIF) | Onkyo AV Receiver Bridge (eISCP auto-discovery, power, input & volume) | [`hosts/devices/television.nix`](hosts/devices/television.nix) |
+| **Wohnzimmer** | 3.5 mm Onboard Analog Jack | Standard stereo output, no EQ | [`hosts/devices/wohnzimmer.nix`](hosts/devices/wohnzimmer.nix) |
 
 ### Adding a New Device
 
@@ -159,7 +160,7 @@ Configurations are modular and split per device under `hosts/devices/`:
      swapChannels = true;
    }
    ```
-2. Add `"salon"` to `soloistDevices` in [`flake.nix`](flake.nix).
+2. Add `"salon"` to `soloistDevices` in [`flake.nix`](flake.nix), to `HOSTS` in [`ci.yml`](.github/workflows/ci.yml) and to `device` in [`image.yml`](.github/workflows/image.yml).
 
 ---
 
@@ -183,6 +184,15 @@ pi-update --flake main
 ```
 
 The nightly update (04:30, `settings.autoUpgrade`) does the same as `pi-update` (`settings.autoUpgradeMode = "path"`; `"flake"` brings back `nixos-rebuild --flake`). If the published system is not in the cache, nothing changes and a Discord message says so (if `DISCORD_WEBHOOK` is set). If the kernel or firmware changed, `pi-update` and the Discord message say that a reboot is needed; the Pi does not reboot by itself (`autoUpgradeReboot = false`).
+
+### Automatic updates: one-time setup
+
+1. Create a public cache on [Cachix](https://app.cachix.org) and put its name and public key in `cache` in [`hosts/settings.nix`](hosts/settings.nix).
+2. Create a write token for that cache and add it to the GitHub repository as the Actions secret `CACHIX_AUTH_TOKEN`.
+3. Enable the workflows in the *Actions* tab, including the scheduled `kernel` workflow (GitHub disables both on forks).
+4. Create the `prod` branch **before** pushing the first commit to publish: `git push origin origin/main:refs/heads/prod`. If `prod` already contains that commit, `ci` has nothing to publish.
+
+After that, the `kernel` workflow updates `flake.lock` every Sunday, `ci` builds the devices listed in `HOSTS` ([`ci.yml`](.github/workflows/ci.yml)) and moves `prod`, and the Pis pick it up the following night.
 
 ### Useful Status Commands
 
